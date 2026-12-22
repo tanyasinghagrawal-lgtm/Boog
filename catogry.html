@@ -1,0 +1,1537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Content Intelligence Studio — To The Point</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/3d-force-graph@1.73.3/dist/3d-force-graph.min.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 45%, #f0fdf4 100%);
+            min-height: 100vh;
+            color: #064e3b;
+            overflow-x: hidden;
+        }
+        /* Ambient glassy background blobs */
+        .bg-orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(75px);
+            opacity: 0.45;
+            z-index: -1;
+            pointer-events: none;
+        }
+        .orb-1 { width: 320px; height: 320px; background: #6ee7b7; top: -80px; left: -60px; }
+        .orb-2 { width: 380px; height: 380px; background: #a7f3d0; bottom: -100px; right: -80px; }
+        .orb-3 { width: 240px; height: 240px; background: #34d399; top: 40%; left: 55%; opacity: 0.2; }
+
+        .glass-header {
+            background: rgba(255, 255, 255, 0.78);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border-bottom: 1px solid rgba(187, 247, 208, 0.85);
+            box-shadow: 0 4px 24px rgba(20, 83, 45, 0.06);
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.72);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.85);
+            box-shadow: 0 10px 30px rgba(20, 83, 45, 0.08);
+        }
+        .glass-sub {
+            background: rgba(255, 255, 255, 0.55);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(187, 247, 208, 0.7);
+        }
+        .glass-dark-overlay {
+            background: rgba(5, 46, 22, 0.84);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(110, 231, 183, 0.28);
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+        }
+        .tab-btn {
+            transition: all 0.25s ease;
+            white-space: nowrap;
+        }
+        .tab-btn.active {
+            background: linear-gradient(135deg, #16a34a 0%, #059669 100%);
+            color: #ffffff;
+            box-shadow: 0 6px 18px rgba(22, 163, 74, 0.3);
+            border-color: transparent;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Range Slider Custom Green */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 8px;
+            border-radius: 999px;
+            background: #bbf7d0;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #16a34a;
+            border: 3px solid #ffffff;
+            box-shadow: 0 2px 8px rgba(22, 163, 74, 0.45);
+            cursor: pointer;
+        }
+
+        /* Toggle Switch */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+            flex-shrink: 0;
+        }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider-toggle {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background-color: #d1d5db;
+            transition: 0.25s;
+            border-radius: 999px;
+        }
+        .slider-toggle:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.25s;
+            border-radius: 50%;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+        }
+        input:checked + .slider-toggle { background-color: #16a34a; }
+        input:checked + .slider-toggle:before { transform: translateX(20px); }
+
+        #graph3DContainer canvas { outline: none; border-radius: 1rem; }
+
+        /* Toast */
+        #toastBox {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            z-index: 9999;
+            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s;
+            opacity: 0;
+            pointer-events: none;
+        }
+        #toastBox.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-orb orb-1"></div>
+    <div class="bg-orb orb-2"></div>
+    <div class="bg-orb orb-3"></div>
+
+    <!-- Website Matching Glassy Header -->
+    <header class="glass-header fixed top-0 left-0 right-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-3">
+            <a href="/" class="flex items-center gap-2.5 group min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-green-600 to-emerald-500 text-white flex items-center justify-center shadow-md flex-shrink-0">
+                    <i class="fas fa-leaf text-lg"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="font-bold text-green-950 text-base md:text-lg leading-tight truncate">To The Point</div>
+                    <div class="text-[11px] font-semibold text-green-700/80 uppercase tracking-wider truncate">Environment · Energy · Agriculture</div>
+                </div>
+            </a>
+
+            <div class="flex items-center gap-2">
+                <a href="/" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold text-green-800 hover:bg-green-100/80 transition">
+                    <i class="fas fa-home"></i> Home
+                </a>
+                <a href="/administrator/manage" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold text-green-800 hover:bg-green-100/80 transition">
+                    <i class="fas fa-sliders-h"></i> Manage
+                </a>
+                <button id="refreshTopBtn" onclick="loadOverview(true)" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-green-100 text-green-800 hover:bg-green-200 transition">
+                    <i class="fas fa-sync-alt"></i> <span class="hidden sm:inline">Refresh</span>
+                </button>
+                <button id="logoutBtn" onclick="logoutAdmin()" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-red-50 text-red-600 hover:bg-red-100 border border-red-200/70 transition">
+                    <i class="fas fa-sign-out-alt"></i> <span class="hidden sm:inline">Logout</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- LOGIN SCREEN -->
+    <main id="loginSection" class="min-h-screen pt-24 pb-10 px-4 flex items-center justify-center">
+        <div class="glass-card rounded-3xl p-7 md:p-9 w-full max-w-md text-center">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-green-500 to-emerald-700 text-white flex items-center justify-center shadow-lg">
+                <i class="fas fa-brain text-2xl"></i>
+            </div>
+            <h1 class="text-2xl font-bold text-green-950 mb-1">Content Intelligence</h1>
+            <p class="text-sm text-green-800/75 font-medium mb-6">3D Vector Mind Map, Auto-Groups, AI Categories &amp; Pricing</p>
+
+            <form onsubmit="handleLogin(event)" class="space-y-4 text-left">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-green-800 mb-1.5">Admin Username</label>
+                    <input id="loginUser" type="text" required placeholder="Enter admin username"
+                        class="w-full px-4 py-3 rounded-xl bg-white/80 border border-green-200 focus:border-green-600 focus:ring-2 focus:ring-green-200 outline-none font-semibold text-green-950">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-green-800 mb-1.5">Admin Password</label>
+                    <input id="loginPass" type="password" required placeholder="Enter admin password"
+                        class="w-full px-4 py-3 rounded-xl bg-white/80 border border-green-200 focus:border-green-600 focus:ring-2 focus:ring-green-200 outline-none font-semibold text-green-950">
+                </div>
+                <p id="loginError" class="hidden text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2"></p>
+                <button id="loginSubmitBtn" type="submit"
+                    class="w-full py-3.5 rounded-xl bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white font-bold shadow-lg transition flex items-center justify-center gap-2">
+                    <i class="fas fa-lock-open"></i> Access Studio
+                </button>
+            </form>
+        </div>
+    </main>
+
+    <!-- MAIN STUDIO DASHBOARD -->
+    <main id="studioSection" class="hidden pt-20 pb-12 px-3 sm:px-5 max-w-7xl mx-auto">
+
+        <!-- Quick Stats Strip -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+            <div class="glass-card rounded-2xl p-3.5 flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-green-100 text-green-700 flex items-center justify-center flex-shrink-0"><i class="fas fa-newspaper"></i></div>
+                <div>
+                    <div class="text-[11px] font-bold uppercase text-green-700/75">Articles</div>
+                    <div id="statArticles" class="text-xl font-bold text-green-950">0</div>
+                </div>
+            </div>
+            <div class="glass-card rounded-2xl p-3.5 flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center flex-shrink-0"><i class="fas fa-tags"></i></div>
+                <div>
+                    <div class="text-[11px] font-bold uppercase text-green-700/75">Categories</div>
+                    <div id="statCategories" class="text-xl font-bold text-green-950">0</div>
+                </div>
+            </div>
+            <div class="glass-card rounded-2xl p-3.5 flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center flex-shrink-0"><i class="fas fa-crown"></i></div>
+                <div>
+                    <div class="text-[11px] font-bold uppercase text-green-700/75">Premium</div>
+                    <div id="statPremium" class="text-xl font-bold text-green-950">0</div>
+                </div>
+            </div>
+            <div class="glass-card rounded-2xl p-3.5 flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center flex-shrink-0"><i class="fas fa-project-diagram"></i></div>
+                <div>
+                    <div class="text-[11px] font-bold uppercase text-green-700/75">Vector Links</div>
+                    <div id="statLinks" class="text-xl font-bold text-green-950">0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="glass-card rounded-2xl p-2 mb-5 flex items-center gap-2 overflow-x-auto no-scrollbar">
+            <button onclick="switchTab('map3d')" id="tabBtn-map3d" class="tab-btn active flex-1 min-w-fit px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 border border-transparent">
+                <i class="fas fa-cube"></i> 3D Vector Map
+            </button>
+            <button onclick="switchTab('groups')" id="tabBtn-groups" class="tab-btn flex-1 min-w-fit px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-green-900 hover:bg-white/60 flex items-center justify-center gap-2 border border-transparent">
+                <i class="fas fa-layer-group"></i> Auto Groups
+            </button>
+            <button onclick="switchTab('categories')" id="tabBtn-categories" class="tab-btn flex-1 min-w-fit px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-green-900 hover:bg-white/60 flex items-center justify-center gap-2 border border-transparent">
+                <i class="fas fa-tags"></i> Categories &amp; AI Match
+            </button>
+            <button onclick="switchTab('pricing')" id="tabBtn-pricing" class="tab-btn flex-1 min-w-fit px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-green-900 hover:bg-white/60 flex items-center justify-center gap-2 border border-transparent">
+                <i class="fas fa-indian-rupee-sign"></i> Articles &amp; Pricing
+            </button>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- TAB 1: 3D VECTOR MIND MAP                               -->
+        <!-- ======================================================= -->
+        <section id="tab-map3d" class="space-y-4">
+            <div class="glass-card rounded-3xl p-4 md:p-5">
+                <!-- 3D Toolbar -->
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-green-950 flex items-center gap-2">
+                            <i class="fas fa-globe text-green-600"></i> 3D Article Vector Universe
+                        </h2>
+                        <p class="text-xs font-medium text-green-800/75">
+                            Har dot ek article hai. Jitne zyada connected, utni chhoti aur bright line. Kisi bhi dot par click/tap karein.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <div class="glass-sub rounded-xl px-3 py-1.5 flex items-center gap-2 flex-1 sm:flex-none">
+                            <span class="text-[11px] font-bold text-green-900 whitespace-nowrap">Link Cutoff: <strong id="mapThresholdLabel" class="text-green-700">62%</strong></span>
+                            <input id="mapThresholdSlider" type="range" min="35" max="92" value="62" oninput="update3DThreshold(this.value)" class="w-24 sm:w-28">
+                        </div>
+                        <select id="mapJumpSelect" onchange="focusNodeBySlug(this.value)" class="px-3 py-2 rounded-xl text-xs font-bold bg-white/85 border border-green-200 text-green-900 outline-none max-w-[200px]">
+                            <option value="">🔍 Jump to article...</option>
+                        </select>
+                        <button onclick="toggleAutoRotate()" id="rotateBtn" class="px-3 py-2 rounded-xl text-xs font-bold bg-white/80 hover:bg-white border border-green-200 text-green-900 transition">
+                            <i class="fas fa-sync"></i> Spin
+                        </button>
+                        <button onclick="reset3DCamera()" class="px-3 py-2 rounded-xl text-xs font-bold bg-green-600 hover:bg-green-700 text-white transition">
+                            <i class="fas fa-compress-arrows-alt"></i> Reset
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3D Viewport Wrapper -->
+                <div class="relative w-full h-[64vh] md:h-[70vh] rounded-2xl overflow-hidden shadow-inner border border-green-900/20"
+                     style="background: radial-gradient(circle at 30% 25%, #064e3b 0%, #052e16 65%, #021a0c 100%);">
+                    <div id="graph3DContainer" class="w-full h-full"></div>
+
+                    <!-- Floating Top-Left Mini Legend -->
+                    <div class="absolute top-3 left-3 px-3 py-1.5 rounded-xl bg-black/45 backdrop-blur-md border border-emerald-400/25 text-[11px] text-emerald-100 font-semibold pointer-events-none">
+                        <span id="graph3DStats">Loading 3D nodes...</span>
+                    </div>
+
+                    <!-- Selected Node Inspector Drawer (Bottom on Mobile, Right on Desktop) -->
+                    <div id="nodeInspector" class="hidden absolute bottom-3 left-3 right-3 md:left-auto md:top-3 md:bottom-3 md:w-80 glass-dark-overlay rounded-2xl p-4 text-white flex flex-col max-h-[55%] md:max-h-none overflow-y-auto z-20">
+                        <div class="flex items-start justify-between gap-2 mb-3">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <img id="inspThumb" src="/author.webp" class="w-11 h-11 rounded-xl object-cover border border-emerald-400/40 flex-shrink-0" alt="">
+                                <div class="min-w-0">
+                                    <span id="inspBadge" class="inline-block text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 mb-1">Free</span>
+                                    <h3 id="inspTitle" class="text-sm font-bold leading-snug text-white"></h3>
+                                </div>
+                            </div>
+                            <button onclick="closeNodeInspector()" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-xs flex-shrink-0">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+
+                        <div id="inspCats" class="flex flex-wrap gap-1.5 mb-3"></div>
+
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-300 mb-2">
+                            Most Connected Articles
+                        </div>
+                        <div id="inspNeighbors" class="space-y-1.5 flex-1 overflow-y-auto pr-1 mb-3"></div>
+
+                        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-white/10">
+                            <a id="inspReadLink" href="#" target="_blank" class="py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-center text-xs font-bold transition">
+                                <i class="fas fa-external-link-alt mr-1"></i> Open Post
+                            </a>
+                            <button id="inspEditBtn" class="py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-green-950 text-center text-xs font-bold transition">
+                                <i class="fas fa-pen mr-1"></i> Edit Price/Cat
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- TAB 2: DYNAMIC AUTO-GROUPING                            -->
+        <!-- ======================================================= -->
+        <section id="tab-groups" class="hidden space-y-4">
+            <div class="glass-card rounded-3xl p-5 md:p-6">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+                    <div>
+                        <h2 class="text-lg font-bold text-green-950 flex items-center gap-2">
+                            <i class="fas fa-object-group text-green-600"></i> Dynamic Similarity Grouping
+                        </h2>
+                        <p class="text-xs font-medium text-green-800/80 mt-0.5">
+                            Parameter <strong>zyada</strong> karne par <strong>kam groups</strong> banenge (kam connected articles bhi saath aayenge) &bull; Parameter <strong>kam</strong> karne par <strong>zyada groups</strong> banenge (sirf highly connected articles).
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2 bg-white/70 p-1 rounded-xl border border-green-200 self-start">
+                        <button id="clusterModeSmart" onclick="setClusterMode('smart')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-green-600 text-white transition">Balanced</button>
+                        <button id="clusterModeChain" onclick="setClusterMode('chain')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-green-900 hover:bg-green-100 transition">Connected</button>
+                    </div>
+                </div>
+
+                <!-- Parameter Up/Down Controller -->
+                <div class="glass-sub rounded-2xl p-4 md:p-5 mb-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-green-800">Merge Parameter:</span>
+                            <span id="groupParamValue" class="px-3 py-1 rounded-full bg-green-600 text-white text-sm font-bold shadow">34</span>
+                            <span class="text-xs font-semibold text-green-800/80">(Min Match: <strong id="groupMinSimLabel">66%</strong>)</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs font-bold">
+                            <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-200">
+                                Total Groups: <strong id="totalGroupsCount">0</strong>
+                            </span>
+                            <span class="px-3 py-1 rounded-full bg-white text-green-800 border border-green-200">
+                                Multi-Post: <strong id="multiGroupsCount">0</strong>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3">
+                        <button onclick="stepGroupParam(-3)" class="w-11 h-11 rounded-xl bg-white hover:bg-green-50 border border-green-300 text-green-900 font-bold text-lg shadow-sm flex items-center justify-center flex-shrink-0 active:scale-95 transition" title="Kam karein (Zyada Groups)">
+                            <i class="fas fa-minus"></i>
+                        </button>
+                        <div class="flex-1">
+                            <input id="groupParamSlider" type="range" min="5" max="75" value="34" oninput="onGroupParamChange(this.value)" class="w-full">
+                            <div class="flex justify-between text-[10px] font-bold text-green-700/75 mt-1">
+                                <span>Strict (Zyada Groups)</span>
+                                <span>Balanced</span>
+                                <span>Broad (Kam Groups)</span>
+                            </div>
+                        </div>
+                        <button onclick="stepGroupParam(3)" class="w-11 h-11 rounded-xl bg-white hover:bg-green-50 border border-green-300 text-green-900 font-bold text-lg shadow-sm flex items-center justify-center flex-shrink-0 active:scale-95 transition" title="Zyada karein (Kam Groups)">
+                            <i class="fas fa-plus"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Groups Grid -->
+                <div id="groupsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- TAB 3: CATEGORIES, SUBCATEGORIES & AI AUTO-MATCH        -->
+        <!-- ======================================================= -->
+        <section id="tab-categories" class="hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+                <!-- Left Column: Create + Category Tree -->
+                <div class="lg:col-span-5 space-y-5">
+                    <!-- Create Category Form -->
+                    <div class="glass-card rounded-3xl p-5">
+                        <h2 class="text-base font-bold text-green-950 mb-1 flex items-center gap-2">
+                            <i class="fas fa-plus-circle text-green-600"></i> Create Category / Subcategory
+                        </h2>
+                        <p class="text-xs text-green-800/75 font-medium mb-4">
+                            Naam dalte hi Gemini AI uska embedding nikal kar har article ka Match % dikhayega aur matching articles auto-add kar dega.
+                        </p>
+
+                        <form onsubmit="createCategory(event)" class="space-y-3.5">
+                            <div>
+                                <label class="block text-xs font-bold text-green-900 mb-1">Category / Subcategory Name</label>
+                                <input id="newCatName" type="text" required placeholder="e.g., Solar Energy, Climate Policy..."
+                                    class="w-full px-3.5 py-2.5 rounded-xl bg-white/85 border border-green-200 focus:border-green-600 outline-none text-sm font-semibold text-green-950">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-green-900 mb-1">Parent Category (Optional — Subcategory ke liye)</label>
+                                <select id="newCatParent" class="w-full px-3.5 py-2.5 rounded-xl bg-white/85 border border-green-200 focus:border-green-600 outline-none text-sm font-semibold text-green-950">
+                                    <option value="">-- Main Category (No Parent) --</option>
+                                </select>
+                            </div>
+
+                            <div class="glass-sub rounded-xl p-3">
+                                <div class="flex justify-between items-center text-xs font-bold text-green-900 mb-1.5">
+                                    <span>Auto-Add Threshold</span>
+                                    <span id="createCatThresholdLabel" class="text-green-700">58%</span>
+                                </div>
+                                <input id="createCatThreshold" type="range" min="30" max="90" value="58"
+                                    oninput="document.getElementById('createCatThresholdLabel').innerText = this.value + '%'" class="w-full">
+                                <p class="text-[10px] text-green-800/70 mt-1">Is % ya usse upar match karne wale articles automatically is category me dal diye jayenge.</p>
+                            </div>
+
+                            <button id="createCatBtn" type="submit"
+                                class="w-full py-3 rounded-xl bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+                                <i class="fas fa-wand-magic-sparkles"></i> Create &amp; Auto-Match Articles
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Existing Categories & Subcategories List -->
+                    <div class="glass-card rounded-3xl p-5">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-base font-bold text-green-950 flex items-center gap-2">
+                                <i class="fas fa-sitemap text-green-600"></i> Your Categories
+                            </h3>
+                            <span id="catTreeCount" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-green-100 text-green-800">0</span>
+                        </div>
+                        <div id="categoryTreeList" class="space-y-2 max-h-[460px] overflow-y-auto pr-1"></div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Instant AI Match % Inspector -->
+                <div class="lg:col-span-7">
+                    <div class="glass-card rounded-3xl p-5 min-h-[520px] flex flex-col">
+                        <div id="catInspectorEmpty" class="flex-1 flex flex-col items-center justify-center text-center py-14 px-4">
+                            <div class="w-16 h-16 rounded-2xl bg-green-100 text-green-600 flex items-center justify-center text-2xl mb-3">
+                                <i class="fas fa-sparkles"></i>
+                            </div>
+                            <h3 class="text-lg font-bold text-green-950 mb-1">Category Match Inspector</h3>
+                            <p class="text-xs sm:text-sm text-green-800/75 max-w-sm">
+                                Left side se nayi category create karein ya kisi existing category par click karein — yaha har article ka exact <strong>Match %</strong> aur manual edit options turant dikhenge.
+                            </p>
+                        </div>
+
+                        <div id="catInspectorActive" class="hidden flex-col flex-1">
+                            <div class="flex flex-wrap items-start justify-between gap-3 pb-4 mb-4 border-b border-green-200/70">
+                                <div>
+                                    <div id="activeCatParentBadge" class="hidden text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full w-fit mb-1"></div>
+                                    <h3 id="activeCatName" class="text-xl font-bold text-green-950"></h3>
+                                    <p class="text-xs text-green-800/75 font-medium">
+                                        Selected: <strong id="activeCatSelectedCount" class="text-green-700">0</strong> articles (Same article multiple categories me ho sakta hai)
+                                    </p>
+                                </div>
+                                <button onclick="deleteActiveCategory()" class="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold transition flex items-center gap-1.5">
+                                    <i class="fas fa-trash"></i> Delete Category
+                                </button>
+                            </div>
+
+                            <!-- Re-apply threshold + search -->
+                            <div class="glass-sub rounded-2xl p-3 mb-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                                <div class="flex-1 flex items-center gap-2">
+                                    <i class="fas fa-search text-green-600 text-xs"></i>
+                                    <input id="catArticleSearch" type="text" placeholder="Search article..." oninput="renderCategoryInspectorList()"
+                                        class="w-full bg-transparent outline-none text-xs font-semibold text-green-950">
+                                </div>
+                                <div class="flex items-center gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 sm:border-l border-green-200 sm:pl-3">
+                                    <span class="text-[11px] font-bold text-green-900 whitespace-nowrap">Auto &ge; <strong id="reapplyThreshVal">58%</strong></span>
+                                    <input id="reapplyThreshSlider" type="range" min="30" max="90" value="58"
+                                        oninput="document.getElementById('reapplyThreshVal').innerText = this.value + '%'" class="w-20">
+                                    <button onclick="reapplyCategoryThreshold()" class="px-2.5 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white text-[11px] font-bold whitespace-nowrap transition">
+                                        Apply
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Ranked Articles Match List -->
+                            <div id="catMatchesList" class="space-y-2.5 flex-1 max-h-[560px] overflow-y-auto pr-1"></div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- TAB 4: ARTICLES, MULTI-CATEGORY & PRICING MANAGER       -->
+        <!-- ======================================================= -->
+        <section id="tab-pricing" class="hidden space-y-4">
+            <div class="glass-card rounded-3xl p-4 md:p-6">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
+                    <div>
+                        <h2 class="text-lg font-bold text-green-950 flex items-center gap-2">
+                            <i class="fas fa-crown text-amber-500"></i> Articles, Categories &amp; Monetization
+                        </h2>
+                        <p class="text-xs text-green-800/75 font-medium">
+                            Har article ka Premium/Free status, ₹ Price aur Multiple Categories set karein. Sab kuch DB me save hoga.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="relative flex-1 sm:flex-none">
+                            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-green-600 text-xs"></i>
+                            <input id="pricingSearch" type="text" placeholder="Search articles..." oninput="renderPricingCards()"
+                                class="w-full sm:w-52 pl-8 pr-3 py-2 rounded-xl bg-white/85 border border-green-200 text-xs font-semibold text-green-950 outline-none focus:border-green-600">
+                        </div>
+                        <select id="pricingFilterTier" onchange="renderPricingCards()" class="px-3 py-2 rounded-xl bg-white/85 border border-green-200 text-xs font-bold text-green-900 outline-none">
+                            <option value="all">All Tiers</option>
+                            <option value="premium">Premium Only</option>
+                            <option value="free">Free Only</option>
+                        </select>
+                        <select id="pricingFilterCat" onchange="renderPricingCards()" class="px-3 py-2 rounded-xl bg-white/85 border border-green-200 text-xs font-bold text-green-900 outline-none max-w-[170px]">
+                            <option value="all">All Categories</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="pricingGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toastBox" class="px-5 py-3 rounded-2xl shadow-xl font-bold text-xs sm:text-sm flex items-center gap-2.5 text-white bg-green-800">
+        <i id="toastIcon" class="fas fa-check-circle"></i>
+        <span id="toastMsg">Saved!</span>
+    </div>
+
+    <script>
+        // ================= STATE =================
+        let CREDS = { username: "", password: "" };
+        let NODES = [];
+        let EDGES = [];
+        let CATEGORIES = [];
+        let CATEGORY_MATCHES = {}; // { catIdStr: { wp_slug: match_pct } }
+        let NODE_BY_SLUG = {};
+
+        // 3D Graph state
+        let Graph3D = null;
+        let mapMinSim = 0.62;
+        let autoRotate = false;
+        let rotateAngle = 0;
+        let rotateTimer = null;
+        let selected3DSlug = null;
+
+        // Grouping state
+        let groupParam = 34; // Higher param => lower minSim => FEWER groups!
+        let clusterMode = 'smart'; // 'smart' (agglomerative average-linkage) or 'chain' (union-find)
+        let currentGroups = [];
+
+        // Active Category Inspector
+        let activeCategoryId = null;
+
+        const PALETTE = [
+            '#10b981', '#38bdf8', '#f59e0b', '#ec4899', '#a78bfa',
+            '#34d399', '#fb7185', '#facc15', '#2dd4bf', '#60a5fa',
+            '#fb923c', '#c084fc', '#4ade80', '#22d3ee'
+        ];
+
+        // ================= UTILS =================
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        let toastTimeout = null;
+        function showToast(msg, isError = false) {
+            const box = document.getElementById('toastBox');
+            const icon = document.getElementById('toastIcon');
+            document.getElementById('toastMsg').innerText = msg;
+            box.className = `px-5 py-3 rounded-2xl shadow-xl font-bold text-xs sm:text-sm flex items-center gap-2.5 text-white ${isError ? 'bg-red-600' : 'bg-green-800'}`;
+            icon.className = isError ? 'fas fa-exclamation-circle' : 'fas fa-check-circle';
+            box.classList.add('show');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => box.classList.remove('show'), 3200);
+        }
+
+        function getCategoryById(id) {
+            return CATEGORIES.find(c => c.id === id);
+        }
+
+        function getCategoryFullLabel(cat) {
+            if (!cat) return '';
+            if (cat.parent_id) {
+                const p = getCategoryById(cat.parent_id);
+                return p ? `${p.name} › ${cat.name}` : cat.name;
+            }
+            return cat.name;
+        }
+
+        // ================= AUTH & DATA LOADING =================
+        async function handleLogin(e) {
+            e.preventDefault();
+            const u = document.getElementById('loginUser').value.trim();
+            const p = document.getElementById('loginPass').value;
+            const errEl = document.getElementById('loginError');
+            const btn = document.getElementById('loginSubmitBtn');
+
+            errEl.classList.add('hidden');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Verifying &amp; Loading Vectors...';
+
+            CREDS = { username: u, password: p };
+            const ok = await loadOverview(false);
+            if (ok) {
+                sessionStorage.setItem('ttp_content_creds', JSON.stringify(CREDS));
+                document.getElementById('loginSection').classList.add('hidden');
+                document.getElementById('studioSection').classList.remove('hidden');
+                document.getElementById('logoutBtn').classList.remove('hidden');
+                document.getElementById('logoutBtn').classList.add('inline-flex');
+                document.getElementById('refreshTopBtn').classList.remove('hidden');
+                document.getElementById('refreshTopBtn').classList.add('inline-flex');
+                setTimeout(() => initOrUpdate3DGraph(), 120);
+            } else {
+                errEl.innerText = 'Invalid Admin Username or Password!';
+                errEl.classList.remove('hidden');
+            }
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-lock-open"></i> Access Studio';
+        }
+
+        function logoutAdmin() {
+            sessionStorage.removeItem('ttp_content_creds');
+            CREDS = { username: "", password: "" };
+            location.reload();
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            const saved = sessionStorage.getItem('ttp_content_creds');
+            if (saved) {
+                try {
+                    CREDS = JSON.parse(saved);
+                    const ok = await loadOverview(false);
+                    if (ok) {
+                        document.getElementById('loginSection').classList.add('hidden');
+                        document.getElementById('studioSection').classList.remove('hidden');
+                        document.getElementById('logoutBtn').classList.remove('hidden');
+                        document.getElementById('logoutBtn').classList.add('inline-flex');
+                        document.getElementById('refreshTopBtn').classList.remove('hidden');
+                        document.getElementById('refreshTopBtn').classList.add('inline-flex');
+                        setTimeout(() => initOrUpdate3DGraph(), 120);
+                    }
+                } catch(e) {}
+            }
+        });
+
+        async function loadOverview(notify = false) {
+            try {
+                const res = await fetch('/admin/content/overview', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(CREDS)
+                });
+                if (!res.ok) return false;
+                const data = await res.json();
+
+                NODES = data.nodes || [];
+                EDGES = data.edges || [];
+                CATEGORIES = data.categories || [];
+                CATEGORY_MATCHES = data.category_matches || {};
+
+                NODE_BY_SLUG = {};
+                NODES.forEach(n => NODE_BY_SLUG[n.wp_slug] = n);
+
+                updateStats();
+                populateDropdowns();
+                computeAndRenderGroups();
+                renderCategoryTree();
+                if (activeCategoryId && getCategoryById(activeCategoryId)) {
+                    openCategoryInspector(activeCategoryId);
+                }
+                renderPricingCards();
+                if (Graph3D) initOrUpdate3DGraph();
+                if (notify) showToast('Data refreshed successfully!');
+                return true;
+            } catch (err) {
+                console.error(err);
+                if (notify) showToast('Server se data load nahi ho paya.', true);
+                return false;
+            }
+        }
+
+        function updateStats() {
+            document.getElementById('statArticles').innerText = NODES.length;
+            document.getElementById('statCategories').innerText = CATEGORIES.length;
+            document.getElementById('statPremium').innerText = NODES.filter(n => n.is_premium).length;
+            document.getElementById('statLinks').innerText = EDGES.filter(e => e.sim >= mapMinSim).length;
+        }
+
+        function populateDropdowns() {
+            // Jump to article dropdown in 3D map
+            const jumpSel = document.getElementById('mapJumpSelect');
+            jumpSel.innerHTML = '<option value="">🔍 Jump to article...</option>' +
+                NODES.filter(n => n.has_vector)
+                     .slice().sort((a,b) => a.title.localeCompare(b.title))
+                     .map(n => `<option value="${escapeHtml(n.wp_slug)}">${escapeHtml(n.title.slice(0, 48))}</option>`).join('');
+
+            // Parent category dropdown (only main categories or allow nesting)
+            const parentSel = document.getElementById('newCatParent');
+            parentSel.innerHTML = '<option value="">-- Main Category (No Parent) --</option>' +
+                CATEGORIES.map(c => `<option value="${c.id}">${escapeHtml(getCategoryFullLabel(c))}</option>`).join('');
+
+            // Pricing tab category filter
+            const filterCat = document.getElementById('pricingFilterCat');
+            const prev = filterCat.value;
+            filterCat.innerHTML = '<option value="all">All Categories</option><option value="uncat">Uncategorized</option>' +
+                CATEGORIES.map(c => `<option value="${c.id}">${escapeHtml(getCategoryFullLabel(c))}</option>`).join('');
+            filterCat.value = prev || 'all';
+        }
+
+        // ================= TABS =================
+        function switchTab(tabName) {
+            ['map3d', 'groups', 'categories', 'pricing'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+                const btn = document.getElementById(`tabBtn-${t}`);
+                btn.classList.toggle('active', t === tabName);
+                if (t !== tabName) btn.classList.add('text-green-900');
+                else btn.classList.remove('text-green-900');
+            });
+
+            if (tabName === 'map3d') {
+                setTimeout(() => {
+                    initOrUpdate3DGraph();
+                    resize3DGraph();
+                }, 80);
+            } else if (tabName === 'groups') {
+                computeAndRenderGroups();
+            } else if (tabName === 'pricing') {
+                renderPricingCards();
+            }
+        }
+
+        // ================= TAB 1: 3D VECTOR MIND MAP =================
+        function getNodeColor(node) {
+            if (node.wp_slug === selected3DSlug) return '#fef08a'; // bright highlight
+            if (node.category_ids && node.category_ids.length > 0) {
+                return PALETTE[node.category_ids[0] % PALETTE.length];
+            }
+            // Fallback: color by current group index
+            const gIdx = currentGroups.findIndex(g => g.members.includes(node.wp_slug));
+            if (gIdx >= 0) return PALETTE[gIdx % PALETTE.length];
+            return '#34d399';
+        }
+
+        function build3DGraphData() {
+            const vecNodes = NODES.filter(n => n.has_vector).map(n => ({
+                id: n.wp_slug,
+                name: n.title,
+                val: n.is_premium ? 5.5 : 3.5,
+                nodeData: n
+            }));
+            const validSet = new Set(vecNodes.map(n => n.id));
+            const filteredLinks = EDGES
+                .filter(e => e.sim >= mapMinSim && validSet.has(e.source) && validSet.has(e.target))
+                .map(e => ({
+                    source: e.source,
+                    target: e.target,
+                    sim: e.sim
+                }));
+
+            document.getElementById('graph3DStats').innerText =
+                `${vecNodes.length} Articles • ${filteredLinks.length} Connections (≥ ${Math.round(mapMinSim * 100)}%)`;
+            document.getElementById('statLinks').innerText = filteredLinks.length;
+            return { nodes: vecNodes, links: filteredLinks };
+        }
+
+        function initOrUpdate3DGraph() {
+            const container = document.getElementById('graph3DContainer');
+            if (!container || container.clientWidth === 0) return;
+
+            const gData = build3DGraphData();
+
+            if (!Graph3D) {
+                Graph3D = ForceGraph3D()(container)
+                    .width(container.clientWidth)
+                    .height(container.clientHeight)
+                    .backgroundColor('rgba(0,0,0,0)')
+                    .nodeLabel(n => `<div style="background:rgba(5,46,22,0.92);color:#ecfdf5;padding:6px 10px;border-radius:10px;border:1px solid #34d399;font-family:Quicksand,sans-serif;font-size:12px;font-weight:700;max-width:220px;">${escapeHtml(n.name)}</div>`)
+                    .nodeColor(n => getNodeColor(n.nodeData))
+                    .nodeResolution(16)
+                    .nodeOpacity(0.95)
+                    .linkWidth(l => 0.4 + Math.max(0, (l.sim - mapMinSim)) * 5.5)
+                    .linkColor(l => {
+                        const alpha = Math.min(0.85, 0.18 + (l.sim - 0.35) * 1.1);
+                        return `rgba(110, 231, 183, ${alpha.toFixed(2)})`;
+                    })
+                    .linkDirectionalParticles(l => l.sim >= 0.80 ? 1 : 0)
+                    .linkDirectionalParticleSpeed(0.004)
+                    .linkDirectionalParticleWidth(1.5)
+                    .onNodeClick(node => {
+                        focusOn3DNode(node);
+                        openNodeInspector(node.id);
+                    });
+
+                // Line length proportional to vector closeness (Higher similarity => Shorter line!)
+                Graph3D.d3Force('link').distance(l => {
+                    return Math.max(16, Math.pow(1 - l.sim, 1.35) * 280);
+                });
+                Graph3D.d3Force('charge').strength(-95);
+            }
+
+            Graph3D.graphData(gData);
+        }
+
+        function resize3DGraph() {
+            const container = document.getElementById('graph3DContainer');
+            if (Graph3D && container && container.clientWidth > 0) {
+                Graph3D.width(container.clientWidth).height(container.clientHeight);
+            }
+        }
+        window.addEventListener('resize', resize3DGraph);
+
+        function update3DThreshold(val) {
+            document.getElementById('mapThresholdLabel').innerText = val + '%';
+            mapMinSim = parseInt(val, 10) / 100;
+            initOrUpdate3DGraph();
+        }
+
+        function focusOn3DNode(node) {
+            if (!Graph3D || !node) return;
+            selected3DSlug = node.id;
+            Graph3D.nodeColor(n => getNodeColor(n.nodeData));
+            const distance = 110;
+            const distRatio = 1 + distance / Math.hypot(node.x || 1, node.y || 1, node.z || 1);
+            Graph3D.cameraPosition(
+                { x: (node.x || 0) * distRatio, y: (node.y || 0) * distRatio, z: (node.z || 0) * distRatio },
+                node,
+                900
+            );
+        }
+
+        function focusNodeBySlug(slug) {
+            if (!slug || !Graph3D) return;
+            const nodes = Graph3D.graphData().nodes;
+            const found = nodes.find(n => n.id === slug);
+            if (found) {
+                focusOn3DNode(found);
+                openNodeInspector(slug);
+            }
+        }
+
+        function reset3DCamera() {
+            if (!Graph3D) return;
+            selected3DSlug = null;
+            Graph3D.nodeColor(n => getNodeColor(n.nodeData));
+            Graph3D.zoomToFit(700, 35);
+        }
+
+        function toggleAutoRotate() {
+            autoRotate = !autoRotate;
+            const btn = document.getElementById('rotateBtn');
+            btn.classList.toggle('bg-green-600', autoRotate);
+            btn.classList.toggle('text-white', autoRotate);
+            if (autoRotate) {
+                clearInterval(rotateTimer);
+                rotateTimer = setInterval(() => {
+                    if (!Graph3D) return;
+                    rotateAngle += 0.008;
+                    Graph3D.cameraPosition({
+                        x: 260 * Math.sin(rotateAngle),
+                        z: 260 * Math.cos(rotateAngle)
+                    });
+                }, 30);
+            } else {
+                clearInterval(rotateTimer);
+            }
+        }
+
+        function openNodeInspector(slug) {
+            const art = NODE_BY_SLUG[slug];
+            if (!art) return;
+
+            document.getElementById('nodeInspector').classList.remove('hidden');
+            document.getElementById('inspThumb').src = art.thumbnail;
+            document.getElementById('inspTitle').innerText = art.title;
+            document.getElementById('inspBadge').innerText = art.is_premium ? `Premium • ₹${art.price}` : 'Free Article';
+            document.getElementById('inspBadge').className = art.is_premium
+                ? 'inline-block text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-400/25 text-amber-300 border border-amber-400/40 mb-1'
+                : 'inline-block text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 mb-1';
+
+            const catsHtml = (art.category_ids || []).length
+                ? art.category_ids.map(cid => {
+                    const c = getCategoryById(cid);
+                    return c ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-200">${escapeHtml(getCategoryFullLabel(c))}</span>` : '';
+                }).join('')
+                : '<span class="text-[10px] text-emerald-200/60 italic">No category assigned</span>';
+            document.getElementById('inspCats').innerHTML = catsHtml;
+
+            // Find top connected neighbors
+            const neighbors = [];
+            EDGES.forEach(e => {
+                if (e.source === slug) neighbors.push({ slug: e.target, sim: e.sim });
+                else if (e.target === slug) neighbors.push({ slug: e.source, sim: e.sim });
+            });
+            neighbors.sort((a, b) => b.sim - a.sim);
+
+            const nBox = document.getElementById('inspNeighbors');
+            if (!neighbors.length) {
+                nBox.innerHTML = '<div class="text-xs text-emerald-200/60">No strong connections found.</div>';
+            } else {
+                nBox.innerHTML = neighbors.slice(0, 8).map(nb => {
+                    const targetArt = NODE_BY_SLUG[nb.slug];
+                    if (!targetArt) return '';
+                    const pct = (nb.sim * 100).toFixed(1);
+                    return `
+                        <button onclick="focusNodeBySlug('${escapeHtml(nb.slug)}')" class="w-full text-left p-2 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 transition flex items-center justify-between gap-2">
+                            <span class="text-xs font-semibold text-emerald-50 line-clamp-1">${escapeHtml(targetArt.title)}</span>
+                            <span class="text-[11px] font-bold text-emerald-300 flex-shrink-0">${pct}%</span>
+                        </button>
+                    `;
+                }).join('');
+            }
+
+            document.getElementById('inspReadLink').href = `/${encodeURIComponent(slug)}`;
+            document.getElementById('inspEditBtn').onclick = () => {
+                document.getElementById('pricingSearch').value = art.title.slice(0, 30);
+                switchTab('pricing');
+                renderPricingCards();
+            };
+        }
+
+        function closeNodeInspector() {
+            document.getElementById('nodeInspector').classList.add('hidden');
+        }
+
+        // ================= TAB 2: DYNAMIC AUTO-GROUPING =================
+        function setClusterMode(mode) {
+            clusterMode = mode;
+            document.getElementById('clusterModeSmart').className = mode === 'smart'
+                ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-green-600 text-white transition'
+                : 'px-3 py-1.5 rounded-lg text-xs font-bold text-green-900 hover:bg-green-100 transition';
+            document.getElementById('clusterModeChain').className = mode === 'chain'
+                ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-green-600 text-white transition'
+                : 'px-3 py-1.5 rounded-lg text-xs font-bold text-green-900 hover:bg-green-100 transition';
+            computeAndRenderGroups();
+        }
+
+        function stepGroupParam(delta) {
+            const slider = document.getElementById('groupParamSlider');
+            const next = Math.max(5, Math.min(75, parseInt(slider.value, 10) + delta));
+            slider.value = next;
+            onGroupParamChange(next);
+        }
+
+        function onGroupParamChange(val) {
+            groupParam = parseInt(val, 10);
+            document.getElementById('groupParamValue').innerText = groupParam;
+            document.getElementById('groupMinSimLabel').innerText = (100 - groupParam) + '%';
+            computeAndRenderGroups();
+        }
+
+        function computeAndRenderGroups() {
+            const minSim = (100 - groupParam) / 100;
+            const vecNodes = NODES.filter(n => n.has_vector);
+            const slugs = vecNodes.map(n => n.wp_slug);
+            const slugToIdx = {};
+            slugs.forEach((s, i) => slugToIdx[s] = i);
+
+            // Fast lookup map for pairwise similarity
+            const simMap = new Map();
+            const getSim = (i, j) => {
+                if (i === j) return 1;
+                const a = i < j ? i : j;
+                const b = i < j ? j : i;
+                return simMap.get(a * 10000 + b) || 0;
+            };
+            EDGES.forEach(e => {
+                const i = slugToIdx[e.source];
+                const j = slugToIdx[e.target];
+                if (i !== undefined && j !== undefined) {
+                    const a = i < j ? i : j;
+                    const b = i < j ? j : i;
+                    simMap.set(a * 10000 + b, e.sim);
+                }
+            });
+
+            let groupsList = [];
+
+            if (clusterMode === 'smart' && slugs.length <= 260) {
+                // Average-Linkage Agglomerative Clustering (Prevents giant chain blobs & guarantees monotonic group count!)
+                let clusters = slugs.map((s, idx) => ({ id: idx, members: [idx] }));
+                while (clusters.length > 1) {
+                    let bestSim = -1, bestA = -1, bestB = -1;
+                    for (let i = 0; i < clusters.length; i++) {
+                        for (let j = i + 1; j < clusters.length; j++) {
+                            let sum = 0;
+                            const mA = clusters[i].members;
+                            const mB = clusters[j].members;
+                            for (let a of mA) {
+                                for (let b of mB) sum += getSim(a, b);
+                            }
+                            const avg = sum / (mA.length * mB.length);
+                            if (avg > bestSim) {
+                                bestSim = avg;
+                                bestA = i;
+                                bestB = j;
+                            }
+                        }
+                    }
+                    if (bestSim < minSim) break;
+                    clusters[bestA].members = clusters[bestA].members.concat(clusters[bestB].members);
+                    clusters.splice(bestB, 1);
+                }
+                groupsList = clusters.map(c => c.members.map(idx => slugs[idx]));
+            } else {
+                // Connected Components (Union-Find)
+                const parent = slugs.map((_, i) => i);
+                const find = x => parent[x] === x ? x : (parent[x] = find(parent[x]));
+                const union = (a, b) => {
+                    const ra = find(a), rb = find(b);
+                    if (ra !== rb) parent[ra] = rb;
+                };
+                EDGES.forEach(e => {
+                    if (e.sim >= minSim) {
+                        const i = slugToIdx[e.source];
+                        const j = slugToIdx[e.target];
+                        if (i !== undefined && j !== undefined) union(i, j);
+                    }
+                });
+                const buckets = {};
+                slugs.forEach((s, idx) => {
+                    const r = find(idx);
+                    if (!buckets[r]) buckets[r] = [];
+                    buckets[r].push(s);
+                });
+                groupsList = Object.values(buckets);
+            }
+
+            // Compute internal cohesion % for each group and sort largest first
+            currentGroups = groupsList.map(members => {
+                let avgCohesion = 100;
+                if (members.length > 1) {
+                    let sum = 0, cnt = 0;
+                    for (let i = 0; i < members.length; i++) {
+                        for (let j = i + 1; j < members.length; j++) {
+                            sum += getSim(slugToIdx[members[i]], slugToIdx[members[j]]);
+                            cnt++;
+                        }
+                    }
+                    avgCohesion = cnt > 0 ? Math.round((sum / cnt) * 1000) / 10 : 0;
+                }
+                return { members, avgCohesion };
+            }).sort((a, b) => b.members.length - a.members.length || b.avgCohesion - a.avgCohesion);
+
+            document.getElementById('totalGroupsCount').innerText = currentGroups.length;
+            document.getElementById('multiGroupsCount').innerText = currentGroups.filter(g => g.members.length > 1).length;
+
+            const grid = document.getElementById('groupsGrid');
+            if (!currentGroups.length) {
+                grid.innerHTML = '<div class="col-span-full text-center py-10 text-sm text-green-800/70 font-semibold">No vectorized articles available yet.</div>';
+                return;
+            }
+
+            grid.innerHTML = currentGroups.map((grp, idx) => {
+                const accent = PALETTE[idx % PALETTE.length];
+                const itemsHtml = grp.members.map(slug => {
+                    const a = NODE_BY_SLUG[slug];
+                    if (!a) return '';
+                    return `
+                        <a href="/${encodeURIComponent(slug)}" target="_blank" class="flex items-center gap-2.5 p-2 rounded-xl bg-white/70 hover:bg-white border border-green-100 transition group">
+                            <img src="${a.thumbnail}" class="w-9 h-9 rounded-lg object-cover flex-shrink-0" alt="">
+                            <span class="text-xs font-bold text-green-950 group-hover:text-green-700 line-clamp-2 flex-1">${escapeHtml(a.title)}</span>
+                        </a>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="glass-sub rounded-2xl p-4 flex flex-col border-t-4" style="border-top-color: ${accent};">
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="w-7 h-7 rounded-lg text-white text-xs font-bold flex items-center justify-center shadow-sm" style="background:${accent};">${idx + 1}</span>
+                                <div>
+                                    <div class="text-sm font-bold text-green-950">Group #${idx + 1}</div>
+                                    <div class="text-[11px] font-semibold text-green-700/80">${grp.members.length} Article${grp.members.length > 1 ? 's' : ''}${grp.members.length > 1 ? ` • ${grp.avgCohesion}% avg match` : ' (Standalone)'}</div>
+                                </div>
+                            </div>
+                            <button onclick="convertGroupToCategory(${idx})" class="px-2.5 py-1.5 rounded-xl bg-green-600/10 hover:bg-green-600 text-green-800 hover:text-white text-[11px] font-bold transition" title="Is group se nayi category banayein">
+                                <i class="fas fa-tag mr-1"></i>Make Cat
+                            </button>
+                        </div>
+                        <div class="space-y-1.5 max-h-64 overflow-y-auto pr-1">${itemsHtml}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function convertGroupToCategory(groupIdx) {
+            const grp = currentGroups[groupIdx];
+            if (!grp) return;
+            const catName = prompt(`Group #${groupIdx + 1} (${grp.members.length} articles) ke liye Category Name dalein:`);
+            if (!catName || !catName.trim()) return;
+
+            showToast('Creating category & generating AI embedding...');
+            try {
+                const res = await fetch('/admin/content/category/create', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ...CREDS, name: catName.trim(), parent_id: null, threshold: 99 })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Error');
+
+                // Assign exact group members to this newly created category
+                await fetch('/admin/content/category/bulk-assign', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ...CREDS, category_id: data.category.id, wp_slugs: grp.members })
+                });
+
+                activeCategoryId = data.category.id;
+                await loadOverview(false);
+                switchTab('categories');
+                openCategoryInspector(data.category.id);
+                showToast(`Category "${catName.trim()}" created with ${grp.members.length} articles!`);
+            } catch (e) {
+                showToast(e.message, true);
+            }
+        }
+
+        // ================= TAB 3: CATEGORIES & AI AUTO-MATCH =================
+        async function createCategory(e) {
+            e.preventDefault();
+            const nameInput = document.getElementById('newCatName');
+            const parentVal = document.getElementById('newCatParent').value;
+            const threshVal = parseFloat(document.getElementById('createCatThreshold').value);
+            const btn = document.getElementById('createCatBtn');
+
+            const name = nameInput.value.trim();
+            if (!name) return;
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Computing AI Embedding &amp; Match %...';
+
+            try {
+                const res = await fetch('/admin/content/category/create', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        ...CREDS,
+                        name: name,
+                        parent_id: parentVal ? parseInt(parentVal, 10) : null,
+                        threshold: threshVal
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Failed to create category');
+
+                nameInput.value = '';
+                activeCategoryId = data.category.id;
+                await loadOverview(false);
+                openCategoryInspector(data.category.id);
+                showToast(`"${data.category.name}" created! ${data.auto_assigned_slugs.length} articles auto-matched.`);
+            } catch (err) {
+                showToast(err.message, true);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-wand-magic-sparkles"></i> Create &amp; Auto-Match Articles';
+            }
+        }
+
+        function renderCategoryTree() {
+            const list = document.getElementById('categoryTreeList');
+            document.getElementById('catTreeCount').innerText = CATEGORIES.length;
+
+            if (!CATEGORIES.length) {
+                list.innerHTML = '<div class="text-center py-6 text-xs text-green-800/70 font-semibold">Abhi koi category nahi bani hai. Upar se pehli category banayein!</div>';
+                return;
+            }
+
+            // Build parent -> children map
+            const childrenMap = {};
+            const roots = [];
+            CATEGORIES.forEach(c => {
+                if (c.parent_id && getCategoryById(c.parent_id)) {
+                    (childrenMap[c.parent_id] = childrenMap[c.parent_id] || []).push(c);
+                } else {
+                    roots.push(c);
+                }
+            });
+
+            function renderNode(cat, depth = 0) {
+                const isActive = cat.id === activeCategoryId;
+                const indent = depth * 18;
+                const children = childrenMap[cat.id] || [];
+                const activeCls = isActive
+                    ? 'bg-green-600 text-white shadow-md border-green-600'
+                    : 'bg-white/75 hover:bg-white text-green-950 border-green-200/80';
+
+                let html = `
+                    <div style="margin-left:${indent}px" class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border transition cursor-pointer ${activeCls}" onclick="openCategoryInspector(${cat.id})">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <i class="fas ${depth > 0 ? 'fa-level-up-alt fa-rotate-90 opacity-70' : 'fa-folder-open'} text-xs flex-shrink-0"></i>
+                            <span class="text-xs sm:text-sm font-bold truncate">${escapeHtml(cat.name)}</span>
+                        </div>
+                        <div class="flex items-center gap-2 flex-shrink-0">
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${isActive ? 'bg-white/20 text-white' : 'bg-green-100 text-green-800'}">${cat.assigned_count}</span>
+                            <button onclick="event.stopPropagation(); deleteCategoryById(${cat.id})" class="w-7 h-7 rounded-lg flex items-center justify-center text-xs ${isActive ? 'hover:bg-white/20 text-white' : 'hover:bg-red-100 text-red-500'} transition" title="Delete">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                children.forEach(ch => { html += renderNode(ch, depth + 1); });
+                return html;
+            }
+
+            list.innerHTML = roots.map(r => renderNode(r, 0)).join('');
+        }
+
+        function openCategoryInspector(catId) {
+            const cat = getCategoryById(catId);
+            if (!cat) return;
+            activeCategoryId = catId;
+            renderCategoryTree();
+
+            document.getElementById('catInspectorEmpty').classList.add('hidden');
+            document.getElementById('catInspectorActive').classList.remove('hidden');
+            document.getElementById('catInspectorActive').classList.add('flex');
+
+            document.getElementById('activeCatName').innerText = cat.name;
+            const pBadge = document.getElementById('activeCatParentBadge');
+            if (cat.parent_id) {
+                const parent = getCategoryById(cat.parent_id);
+                pBadge.innerText = `Subcategory of: ${parent ? parent.name : 'Parent'}`;
+                pBadge.classList.remove('hidden');
+            } else {
+                pBadge.classList.add('hidden');
+            }
+            renderCategoryInspectorList();
+        }
+
+        function renderCategoryInspectorList() {
+            if (!activeCategoryId) return;
+            const scores = CATEGORY_MATCHES[String(activeCategoryId)] || {};
+            const search = (document.getElementById('catArticleSearch').value || '').trim().toLowerCase();
+
+            const ranked = NODES
+                .filter(n => !search || n.title.toLowerCase().includes(search) || n.wp_slug.toLowerCase().includes(search))
+                .map(n => ({
+                    node: n,
+                    pct: scores[n.wp_slug] !== undefined ? scores[n.wp_slug] : 0,
+                    assigned: (n.category_ids || []).includes(activeCategoryId)
+                }))
+                .sort((a, b) => b.pct - a.pct);
+
+            const totalSelected = NODES.filter(n => (n.category_ids || []).includes(activeCategoryId)).length;
+            document.getElementById('activeCatSelectedCount').innerText = totalSelected;
+
+            const box = document.getElementById('catMatchesList');
+            box.innerHTML = ranked.map(item => {
+                const pct = item.pct;
+                let pctColor = 'bg-gray-100 text-gray-600';
+                let barColor = '#9ca3af';
+                if (pct >= 70) { pctColor = 'bg-emerald-100 text-emerald-800'; barColor = '#059669'; }
+                else if (pct >= 55) { pctColor = 'bg-green-100 text-green-800'; barColor = '#16a34a'; }
+                else if (pct >= 42) { pctColor = 'bg-amber-100 text-amber-800'; barColor = '#d97706'; }
+
+                return `
+                    <div class="p-3 rounded-2xl border transition flex items-center gap-3 ${item.assigned ? 'bg-green-50/90 border-green-300 shadow-sm' : 'bg-white/65 border-green-100'}">
+                        <img src="${item.node.thumbnail}" class="w-11 h-11 rounded-xl object-cover flex-shrink-0" alt="">
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <h4 class="text-xs sm:text-sm font-bold text-green-950 truncate">${escapeHtml(item.node.title)}</h4>
+                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${pctColor}">${pct.toFixed(1)}%</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-gray-200/80 rounded-full overflow-hidden">
+                                <div class="h-full rounded-full transition-all" style="width:${Math.min(100, pct)}%; background:${barColor};"></div>
+                            </div>
+                        </div>
+                        <label class="switch" title="${item.assigned ? 'Remove from category' : 'Add to category'}">
+                            <input type="checkbox" ${item.assigned ? 'checked' : ''} onchange="toggleArticleInCategory('${escapeHtml(item.node.wp_slug)}', ${activeCategoryId}, this.checked)">
+                            <span class="slider-toggle"></span>
+                        </label>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function toggleArticleInCategory(slug, catId, assign) {
+            try {
+                const res = await fetch('/admin/content/category/toggle-article', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ...CREDS, wp_slug: slug, category_id: catId, assign })
+                });
+                if (!res.ok) throw new Error('Update failed');
+
+                const node = NODE_BY_SLUG[slug];
+                if (node) {
+                    if (assign && !node.category_ids.includes(catId)) node.category_ids.push(catId);
+                    if (!assign) node.category_ids = node.category_ids.filter(id => id !== catId);
+                }
+                const cat = getCategoryById(catId);
+                if (cat) cat.assigned_count = NODES.filter(n => (n.category_ids || []).includes(catId)).length;
+
+                renderCategoryTree();
+                renderCategoryInspectorList();
+                showToast(assign ? 'Article added to category!' : 'Article removed from category.');
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        async function reapplyCategoryThreshold() {
+            if (!activeCategoryId) return;
+            const thresh = parseFloat(document.getElementById('reapplyThreshSlider').value);
+            const scores = CATEGORY_MATCHES[String(activeCategoryId)] || {};
+            const slugsToAssign = NODES.filter(n => (scores[n.wp_slug] || 0) >= thresh).map(n => n.wp_slug);
+
+            try {
+                const res = await fetch('/admin/content/category/bulk-assign', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ...CREDS, category_id: activeCategoryId, wp_slugs: slugsToAssign })
+                });
+                if (!res.ok) throw new Error('Bulk apply failed');
+                await loadOverview(false);
+                openCategoryInspector(activeCategoryId);
+                showToast(`Auto-selected ${slugsToAssign.length} articles (≥ ${thresh}%)!`);
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        async function deleteActiveCategory() {
+            if (activeCategoryId) await deleteCategoryById(activeCategoryId);
+        }
+
+        async function deleteCategoryById(catId) {
+            const cat = getCategoryById(catId);
+            if (!cat) return;
+            if (!confirm(`Kya aap "${cat.name}" category (aur iski subcategories) delete karna chahte hain?`)) return;
+
+            try {
+                const res = await fetch('/admin/content/category/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ...CREDS, category_id: catId })
+                });
+                if (!res.ok) throw new Error('Delete failed');
+
+                if (activeCategoryId === catId) {
+                    activeCategoryId = null;
+                    document.getElementById('catInspectorActive').classList.add('hidden');
+                    document.getElementById('catInspectorEmpty').classList.remove('hidden');
+                }
+                await loadOverview(false);
+                showToast(`"${cat.name}" deleted!`);
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        // ================= TAB 4: ARTICLES & PRICING =================
+        function renderPricingCards() {
+            const q = (document.getElementById('pricingSearch').value || '').trim().toLowerCase();
+            const tier = document.getElementById('pricingFilterTier').value;
+            const catFilter = document.getElementById('pricingFilterCat').value;
+
+            const filtered = NODES.filter(n => {
+                if (q && !n.title.toLowerCase().includes(q) && !n.wp_slug.toLowerCase().includes(q)) return false;
+                if (tier === 'premium' && !n.is_premium) return false;
+                if (tier === 'free' && n.is_premium) return false;
+                if (catFilter === 'uncat' && (n.category_ids || []).length > 0) return false;
+                if (catFilter !== 'all' && catFilter !== 'uncat' && !(n.category_ids || []).includes(parseInt(catFilter, 10))) return false;
+                return true;
+            });
+
+            const grid = document.getElementById('pricingGrid');
+            if (!filtered.length) {
+                grid.innerHTML = '<div class="col-span-full text-center py-10 text-sm font-semibold text-green-800/70">Koi matching article nahi mila.</div>';
+                return;
+            }
+
+            grid.innerHTML = filtered.map(art => {
+                const safeSlug = escapeHtml(art.wp_slug);
+                const cardId = btoa(unescape(encodeURIComponent(art.wp_slug))).replace(/[^a-zA-Z0-9]/g, '');
+
+                // Sort categories by match % for this article so best matches appear first
+                const sortedCats = CATEGORIES.slice().sort((a, b) => {
+                    const sa = (CATEGORY_MATCHES[String(a.id)] || {})[art.wp_slug] || 0;
+                    const sb = (CATEGORY_MATCHES[String(b.id)] || {})[art.wp_slug] || 0;
+                    return sb - sa;
+                });
+
+                const catChips = sortedCats.length ? sortedCats.map(c => {
+                    const isSelected = (art.category_ids || []).includes(c.id);
+                    const pct = (CATEGORY_MATCHES[String(c.id)] || {})[art.wp_slug];
+                    const pctTag = pct !== undefined ? ` <span class="opacity-75">${Math.round(pct)}%</span>` : '';
+                    return `
+                        <button type="button" data-cid="${c.id}" onclick="toggleCardCatChip(this)"
+                            class="cat-chip px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${isSelected ? 'selected bg-green-600 text-white border-green-600 shadow-sm' : 'bg-white/80 text-green-900 border-green-200 hover:bg-green-50'}">
+                            ${escapeHtml(getCategoryFullLabel(c))}${pctTag}
+                        </button>
+                    `;
+                }).join('') : '<span class="text-[11px] text-green-800/60 italic">Pehle "Categories &amp; AI Match" tab me categories banayein.</span>';
+
+                return `
+                    <div id="card-${cardId}" data-slug="${safeSlug}" class="glass-sub rounded-2xl p-4 flex flex-col justify-between gap-3">
+                        <div class="flex items-start gap-3">
+                            <img src="${art.thumbnail}" class="w-16 h-16 rounded-xl object-cover flex-shrink-0 shadow-sm" alt="">
+                            <div class="flex-1 min-w-0">
+                                <a href="/${encodeURIComponent(art.wp_slug)}" target="_blank" class="text-sm font-bold text-green-950 hover:text-green-700 line-clamp-2 leading-snug">
+                                    ${escapeHtml(art.title)} <i class="fas fa-arrow-up-right-from-square text-[10px] opacity-60"></i>
+                                </a>
+                                <div class="text-[11px] text-green-800/65 truncate mt-0.5">/${safeSlug}</div>
+                            </div>
+                        </div>
+
+                        <!-- Premium Toggle & Price -->
+                        <div class="flex flex-wrap items-center justify-between gap-3 bg-white/70 rounded-xl p-2.5 border border-green-100">
+                            <div class="flex items-center gap-2.5">
+                                <label class="switch">
+                                    <input type="checkbox" class="prem-toggle" ${art.is_premium ? 'checked' : ''} onchange="onCardPremiumToggle('${cardId}', this.checked)">
+                                    <span class="slider-toggle"></span>
+                                </label>
+                                <span id="tierLbl-${cardId}" class="text-xs font-bold ${art.is_premium ? 'text-amber-700' : 'text-green-800'}">
+                                    ${art.is_premium ? '👑 Premium Article' : 'Free Article'}
+                                </span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs font-bold text-green-900">₹</span>
+                                <input id="price-${cardId}" type="number" min="0" step="1" value="${art.price || 0}" ${art.is_premium ? '' : 'disabled'}
+                                    class="w-24 px-2.5 py-1.5 rounded-lg bg-white border border-green-200 text-xs font-bold text-green-950 outline-none focus:border-green-600 disabled:opacity-45">
+                            </div>
+                        </div>
+
+                        <!-- Multi-Category Selector -->
+                        <div>
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-green-800/75 mb-1.5">Categories (Tap to select multiple)</div>
+                            <div id="chips-${cardId}" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">${catChips}</div>
+                        </div>
+
+                        <button onclick="saveArticleCard('${cardId}', '${safeSlug}', this)"
+                            class="w-full py-2.5 rounded-xl bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white text-xs font-bold shadow transition flex items-center justify-center gap-1.5">
+                            <i class="fas fa-save"></i> Save Changes
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function onCardPremiumToggle(cardId, isPrem) {
+            const lbl = document.getElementById(`tierLbl-${cardId}`);
+            const priceInp = document.getElementById(`price-${cardId}`);
+            lbl.innerText = isPrem ? '👑 Premium Article' : 'Free Article';
+            lbl.className = `text-xs font-bold ${isPrem ? 'text-amber-700' : 'text-green-800'}`;
+            priceInp.disabled = !isPrem;
+            if (!isPrem) priceInp.value = 0;
+            else if (parseFloat(priceInp.value) === 0) priceInp.value = 49;
+        }
+
+        function toggleCardCatChip(btn) {
+            const isSelected = btn.classList.toggle('selected');
+            if (isSelected) {
+                btn.className = 'cat-chip selected px-2.5 py-1 rounded-full text-[11px] font-bold border transition bg-green-600 text-white border-green-600 shadow-sm';
+            } else {
+                btn.className = 'cat-chip px-2.5 py-1 rounded-full text-[11px] font-bold border transition bg-white/80 text-green-900 border-green-200 hover:bg-green-50';
+            }
+        }
+
+        async function saveArticleCard(cardId, slug, btn) {
+            const card = document.getElementById(`card-${cardId}`);
+            const isPremium = card.querySelector('.prem-toggle').checked;
+            const price = parseFloat(document.getElementById(`price-${cardId}`).value) || 0;
+            const selectedCatIds = Array.from(card.querySelectorAll('.cat-chip.selected'))
+                .map(el => parseInt(el.dataset.cid, 10));
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+
+            try {
+                const res = await fetch('/admin/content/article/update', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        ...CREDS,
+                        wp_slug: slug,
+                        is_premium: isPremium,
+                        price: isPremium ? price : 0,
+                        category_ids: selectedCatIds
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Save failed');
+
+                // Update local state
+                const node = NODE_BY_SLUG[slug];
+                if (node) {
+                    node.is_premium = isPremium;
+                    node.price = isPremium ? price : 0;
+                    node.category_ids = selectedCatIds;
+                }
+                CATEGORIES.forEach(c => {
+                    c.assigned_count = NODES.filter(n => (n.category_ids || []).includes(c.id)).length;
+                });
+                updateStats();
+                renderCategoryTree();
+                showToast('Article pricing & categories saved to DB!');
+            } catch (err) {
+                showToast(err.message, true);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-save"></i> Save Changes';
+            }
+        }
+    </script>
+</body>
+</html>
